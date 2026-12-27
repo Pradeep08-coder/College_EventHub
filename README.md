@@ -9,10 +9,15 @@ A browser-based college event management demo.
 
 ## Run the project
 1. Keep all three files in the same folder.
-2. Open `index.html` in a modern browser.
-3. For development, open the folder in Visual Studio Code and use the Live Server extension if available.
+2. Open `index.html` in a modern browser, or use VS Code Live Server.
+3. Use the demo admin credentials shown on the Admin Login page (`admin` / `admin123`).
 
-## Notes
-- This is a front-end demo; the login screens are demo-only and do not use a server.
-- Data is stored in the browser using localStorage and IndexedDB as implemented in the JavaScript.
-- Data saved in one browser/device is not automatically shared with other devices.
+## Database and persistence
+- Events, registrations, and gallery photos are stored in the browser's IndexedDB database (`mit_eventhub_db`).
+- Changes are committed to IndexedDB before the interface reports a successful save.
+- Data remains available after refreshing or reopening the site in the same browser profile.
+- This is client-side storage, not a hosted/server database. Data is not automatically shared between devices or different browsers. A real multi-user deployment needs a backend database and server-side authentication.
+- Existing legacy `localStorage` data is migrated into IndexedDB when the database is first initialized.
+
+## Demo security note
+The admin credentials are hard-coded for demonstration only. Do not use this authentication approach for a public production website.
