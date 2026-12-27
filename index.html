@@ -99,7 +99,7 @@
   <div class="panel"><h2>Admin</h2><p class="small">Version 2 admin controls are on the Admin Dashboard.</p><button class="btn primary" onclick="showPage(localStorage.getItem('mitAdminLoggedIn')==='true'?'adminDashboard':'adminLogin')">Open Admin Dashboard</button></div>
   <div class="panel">
     <h2>Admin — Add New Event</h2>
-    <p class="small">Create events with clearly labelled date and time fields. Changes are saved in localStorage.</p>
+    <p class="small">Create events with clearly labelled date and time fields. Changes are saved in this browser’s IndexedDB database and remain after refresh.</p>
     <div class="form-grid">
       <div class="field"><label>Event Name</label><input id="aName" placeholder="Event name"></div>
       <div class="field"><label>Category</label><select id="aCategory"><option>Technical</option><option>Cultural</option><option>Sports</option><option>Workshop</option></select></div>
