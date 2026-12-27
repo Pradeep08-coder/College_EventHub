@@ -37,10 +37,11 @@ function txPut(store,value){return openDB().then(db=>new Promise((resolve,reject
 function txDelete(store,key){return openDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)}))}
 function txGetAll(store){return openDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,"readonly"),req=tx.objectStore(store).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)}))}
 function dbReplaceAll(store,values){return openDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite"),os=tx.objectStore(store);os.clear();values.forEach(v=>os.put(v));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)}))}
-function save(){
+async function save(){
+  // Commit to IndexedDB first; update the small legacy cache only after success.
+  await Promise.all([dbReplaceAll("events",events),dbReplaceAll("registrations",registrations)]);
   localStorage.setItem("mitEvents",JSON.stringify(events));
   localStorage.setItem("mitRegistrations",JSON.stringify(registrations));
-  Promise.all([dbReplaceAll("events",events),dbReplaceAll("registrations",registrations)]).catch(console.error);
 }
 async function hydrateDatabase(){
   try{
@@ -114,7 +115,7 @@ function openModal(id){
  document.getElementById("modalBg").style.display="flex";
 }
 function closeModal(){document.getElementById("modalBg").style.display="none"}
-function submitRegistration(ev){
+async function submitRegistration(ev){
  ev.preventDefault();
  const id=+document.getElementById("eventId").value,e=events.find(x=>x.id===id);
  if(!e)return;
@@ -124,7 +125,7 @@ function submitRegistration(ev){
  const registrationId="MIT-"+Date.now().toString(36).toUpperCase();
  e.registered++;
  registrations.push({registrationId,eventId:id,name,email,dept,date:new Date().toISOString()});
- save();
+ try{await save()}catch(err){e.registered--;registrations.pop();showNotice("regNotice","Could not save registration. Please try again.",true);return}
  localStorage.setItem("mitStudentEmail",email);
  localStorage.setItem("mitStudentName",name);
  localStorage.setItem("mitStudentDept",dept);
@@ -179,12 +180,13 @@ function addGalleryPhotos(){
 }
 function openPhoto(i){const x=getGallery()[i];if(!x)return;document.getElementById("photoPreview").src=x.data;document.getElementById("photoCaption").textContent=x.title;document.getElementById("photoBg").style.display="flex"}
 function closePhoto(){document.getElementById("photoBg").style.display="none"}
-function deletePhoto(i){if(localStorage.getItem("mitAdminLoggedIn")!=="true"){alert("Only an admin can remove photos.");return}if(confirm("Remove this photo from the gallery?")){const g=[...getGallery()];g.splice(i,1);saveGallery(g).then(renderGallery)}}
+function deletePhoto(i){if(localStorage.getItem("mitAdminLoggedIn")!=="true"){alert("Only an admin can remove photos.");return}if(confirm("Remove this photo from the gallery?")){const old=[...getGallery()],g=[...old];g.splice(i,1);saveGallery(g).then(renderGallery).catch(()=>{galleryCache=old;alert("Could not save gallery changes.");renderGallery()})}}
 
-function addEvent(){
+async function addEvent(){
  const name=document.getElementById("aName").value.trim(),date=document.getElementById("aDate").value,time=document.getElementById("aTime").value,venue=document.getElementById("aVenue").value.trim(),seats=+document.getElementById("aSeats").value,category=document.getElementById("aCategory").value,desc=document.getElementById("aDesc").value.trim(),image=document.getElementById("aImage").value.trim();
  if(!name||!date||!time||!venue||!seats){showNotice("adminNotice","Please fill all required fields.",true);return}
- events.push({id:Date.now(),name,category,date,time,venue,seats,registered:0,desc:desc||"College event open for student registration.",image});save();renderEvents();renderAdminEvents();
+ if(localStorage.getItem("mitAdminLoggedIn")!=="true"){showNotice("adminNotice","Admin login is required to add events.",true);return}
+ const added={id:Date.now(),name,category,date,time,venue,seats,registered:0,desc:desc||"College event open for student registration.",image};events.push(added);try{await save()}catch(err){events=events.filter(e=>e.id!==added.id);showNotice("adminNotice","Database save failed. Please try again.",true);return}renderEvents();renderAdminEvents();
  ["aName","aDate","aTime","aVenue","aSeats","aDesc","aImage"].forEach(id=>document.getElementById(id).value="");
  showNotice("adminNotice","Event added successfully.");
 }
@@ -192,9 +194,13 @@ function renderAdminEvents(){
  const box=document.getElementById("adminEvents");
  box.innerHTML=events.length?events.map(e=>`<article class="card"><div class="card-top"><div class="category">${esc(e.category)}</div><h3>${esc(e.name)}</h3><div>📅 ${fmtDate(e.date)} &nbsp;•&nbsp; ⏰ ${esc(e.time)}</div></div><div class="card-body"><div class="meta">📍 ${esc(e.venue)}</div><div class="meta">👥 ${e.registered}/${e.seats} registered</div><button class="btn danger" onclick="removeEvent(${e.id})">Delete Event</button></div></article>`).join(""):'<div class="empty">No events available.</div>';
 }
-function removeEvent(id){
+async function removeEvent(id){
+ if(localStorage.getItem("mitAdminLoggedIn")!=="true"){alert("Admin login is required.");return}
  if(!confirm("Delete this event? Existing registrations for it will also be removed."))return;
- events=events.filter(e=>e.id!==id);registrations=registrations.filter(r=>r.eventId!==id);save();renderEvents();renderRegistered();renderAdminEvents();
+ const oldEvents=events,oldRegs=registrations;
+ events=events.filter(e=>e.id!==id);registrations=registrations.filter(r=>r.eventId!==id);
+ try{await save()}catch(err){events=oldEvents;registrations=oldRegs;alert("Could not save the change to the database.");return}
+ renderEvents();renderRegistered();renderAdminEvents();renderAdminDashboard();
 }
 function saveUpcomingSetting(){
  const mode=document.getElementById("upcomingMode").value,value=Math.max(0,Number(document.getElementById("upcomingCustom").value)||0);
@@ -204,12 +210,6 @@ function saveUpcomingSetting(){
 function loadUpcomingSetting(){
  const s=JSON.parse(localStorage.getItem("mitUpcomingSetting")||'{"mode":"auto","value":0}');
  document.getElementById("upcomingMode").value=s.mode;document.getElementById("upcomingCustom").value=s.value||"";document.getElementById("upcomingCustom").disabled=s.mode!=="custom";
-}
-function studentLogin(ev){
- ev.preventDefault();const email=document.getElementById("loginEmail").value.trim(),pass=document.getElementById("loginPassword").value;
- if(!email||pass.length<4){showNotice("loginNotice","Enter a valid email and a password with at least 4 characters.",true);return}
- loggedIn=true;localStorage.setItem("mitStudentLoggedIn","true");localStorage.setItem("mitStudentEmail",email);
- document.getElementById("loginNav").textContent="Student Profile";showNotice("loginNotice","Login successful! Welcome to MIT EventHub.");
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
 function viewDetails(id){const e=events.find(x=>x.id===id);if(!e)return;alert(`${e.name}\n\nCategory: ${e.category}\nDate: ${fmtDate(e.date)}\nTime: ${e.time}\nVenue: ${e.venue}\nSeats available: ${Math.max(0,e.seats-e.registered)}\n\n${e.desc}`)}
@@ -269,29 +269,34 @@ function showTicket(regId){
  for(let y=10;y<170;y+=10)for(let x=10;x<170;x+=10){seedNum=(seedNum*1664525+1013904223)>>>0;if(seedNum%3===0)ctx.fillRect(x,y,8,8)}
 }
 function adminLogin(ev){
- ev.preventDefault();const u=document.getElementById("adminUser").value.trim(),p=document.getElementById("adminPass").value;
+ ev.preventDefault();localStorage.removeItem("mitStudentLoggedIn");loggedIn=false;const u=document.getElementById("adminUser").value.trim(),p=document.getElementById("adminPass").value;
  if(u==="admin"&&p==="admin123"){localStorage.setItem("mitAdminLoggedIn","true");renderAdminDashboard();renderGallery();showPage("adminDashboard");}
  else showNotice("adminLoginNotice","Invalid admin credentials. Demo: admin / admin123",true);
 }
-function adminLogout(){localStorage.removeItem("mitAdminLoggedIn");renderGallery();updateLoginNav();showPage("adminLogin")}
+function adminLogout(){localStorage.removeItem("mitAdminLoggedIn");renderGallery();renderAdminDashboard();updateLoginNav();showPage("adminLogin")}
 function renderAdminDashboard(){
  document.getElementById("adminTotal").textContent=events.length;document.getElementById("adminUpcoming").textContent=upcomingActual();document.getElementById("adminRegs").textContent=registrations.length;
  document.getElementById("adminRegistrationRows").innerHTML=registrations.length?registrations.map(r=>{const e=events.find(x=>x.id===r.eventId);return `<tr><td>${esc(r.registrationId||"Legacy")}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(r.dept)}</td><td>${e?esc(e.name):"Deleted event"}</td><td>${new Date(r.date).toLocaleDateString("en-IN")}</td></tr>`}).join(""):'<tr><td colspan="6">No registrations yet.</td></tr>';
  renderAdminEventsV2();
 }
-function addEventV2(){
+async function addEventV2(){
  const name=document.getElementById("aName2").value.trim(),category=document.getElementById("aCategory2").value,date=document.getElementById("aDate2").value,time=document.getElementById("aTime2").value,venue=document.getElementById("aVenue2").value.trim(),seats=+document.getElementById("aSeats2").value,image=document.getElementById("aImage2").value.trim(),desc=document.getElementById("aDesc2").value.trim();
+ if(localStorage.getItem("mitAdminLoggedIn")!=="true"){showNotice("adminV2Notice","Admin login is required to add events.",true);return}
  if(!name||!date||!time||!venue||!seats){showNotice("adminV2Notice","Please fill all required fields.",true);return}
- events.push({id:Date.now(),name,category,date,time,venue,seats,registered:0,desc:desc||"College event open for student registration.",image});save();renderEvents();renderAdminDashboard();
+ const added={id:Date.now(),name,category,date,time,venue,seats,registered:0,desc:desc||"College event open for student registration.",image};events.push(added);try{await save()}catch(err){events=events.filter(e=>e.id!==added.id);showNotice("adminV2Notice","Database save failed. Please try again.",true);return}renderEvents();renderAdminDashboard();
  ["aName2","aDate2","aTime2","aVenue2","aSeats2","aImage2","aDesc2"].forEach(id=>document.getElementById(id).value="");showNotice("adminV2Notice","Event added successfully.");
 }
 function renderAdminEventsV2(){
  const box=document.getElementById("adminEventsV2");if(!box)return;
  box.innerHTML=events.length?events.map(e=>`<article class="card"><img class="event-poster" src="${eventImage(e)}"><div class="card-top"><div class="category">${esc(e.category)}</div><h3>${esc(e.name)}</h3><div>📅 ${fmtDate(e.date)} • ⏰ ${esc(e.time)}</div></div><div class="card-body"><div class="meta">📍 ${esc(e.venue)}</div><div class="meta">👥 ${e.registered}/${e.seats} registered</div><button class="btn danger" onclick="removeEventV2(${e.id})">Delete Event</button></div></article>`).join(""):'<div class="empty">No events available.</div>';
 }
-function removeEventV2(id){
+async function removeEventV2(id){
+ if(localStorage.getItem("mitAdminLoggedIn")!=="true"){alert("Admin login is required.");return}
  if(!confirm("Delete this event? Existing registrations for it will also be removed."))return;
- events=events.filter(e=>e.id!==id);registrations=registrations.filter(r=>r.eventId!==id);save();renderEvents();renderRegistered();renderDashboard();renderAdminDashboard();
+ const oldEvents=events,oldRegs=registrations;
+ events=events.filter(e=>e.id!==id);registrations=registrations.filter(r=>r.eventId!==id);
+ try{await save()}catch(err){events=oldEvents;registrations=oldRegs;alert("Could not save the change to the database.");return}
+ renderEvents();renderRegistered();renderDashboard();renderAdminDashboard();
 }
 function migrateLegacyRegistrations(){
   let changed=false;
