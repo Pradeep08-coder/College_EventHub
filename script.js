@@ -1,10 +1,16 @@
+function dateAfterDays(days){
+ const date=new Date();
+ date.setHours(12,0,0,0);
+ date.setDate(date.getDate()+days);
+ return localDateKey(date);
+}
 const seed=[
-{id:1,name:"CodeSprint 2026",category:"Technical",date:"2026-10-29",time:"10:00",venue:"MIT Computing Lab",seats:120,registered:74,desc:"Competitive programming challenge for students."},
-{id:2,name:"TechTalk: AI & Future",category:"Workshop",date:"2026-11-03",time:"14:00",venue:"A. R. Auditorium",seats:200,registered:121,desc:"Interactive session on AI, careers and emerging technology."},
-{id:3,name:"Culturals 2K26",category:"Cultural",date:"2026-11-08",time:"17:30",venue:"Open Air Theatre",seats:500,registered:342,desc:"Music, dance and student performances celebrating campus culture."},
-{id:4,name:"Inter-Department Cricket",category:"Sports",date:"2026-11-12",time:"08:00",venue:"MIT Sports Ground",seats:80,registered:52,desc:"Department teams compete in the annual cricket tournament."},
-{id:5,name:"Web Development Bootcamp",category:"Workshop",date:"2026-11-18",time:"09:30",venue:"CS Seminar Hall",seats:60,registered:39,desc:"Hands-on introduction to modern web application development."},
-{id:6,name:"Project Expo 2026",category:"Technical",date:"2026-11-25",time:"11:00",venue:"MIT Main Block",seats:150,registered:96,desc:"Students showcase innovative software and hardware projects."}
+{id:1,name:"CodeSprint 2027",category:"Technical",date:dateAfterDays(14),time:"10:00",venue:"MIT Computing Lab",seats:120,registered:74,desc:"Competitive programming challenge for students."},
+{id:2,name:"TechTalk: AI & Future",category:"Workshop",date:dateAfterDays(20),time:"14:00",venue:"A. R. Auditorium",seats:200,registered:121,desc:"Interactive session on AI, careers and emerging technology."},
+{id:3,name:"Culturals 2K27",category:"Cultural",date:dateAfterDays(28),time:"17:30",venue:"Open Air Theatre",seats:500,registered:342,desc:"Music, dance and student performances celebrating campus culture."},
+{id:4,name:"Inter-Department Cricket",category:"Sports",date:dateAfterDays(35),time:"08:00",venue:"MIT Sports Ground",seats:80,registered:52,desc:"Department teams compete in the annual cricket tournament."},
+{id:5,name:"Web Development Bootcamp",category:"Workshop",date:dateAfterDays(42),time:"09:30",venue:"CS Seminar Hall",seats:60,registered:39,desc:"Hands-on introduction to modern web application development."},
+{id:6,name:"Project Expo 2027",category:"Technical",date:dateAfterDays(49),time:"11:00",venue:"MIT Main Block",seats:150,registered:96,desc:"Students showcase innovative software and hardware projects."}
 ];
 let events=JSON.parse(localStorage.getItem("mitEvents")||"null")||seed;
 let registrations=JSON.parse(localStorage.getItem("mitRegistrations")||"[]");
@@ -119,8 +125,10 @@ async function submitRegistration(ev){
  ev.preventDefault();
  const id=+document.getElementById("eventId").value,e=events.find(x=>x.id===id);
  if(!e)return;
+ if(e.date<localDateKey()){showNotice("regNotice","Registration is closed because this event has already taken place.",true);return}
  const name=document.getElementById("studentName").value.trim(),email=document.getElementById("studentEmail").value.trim().toLowerCase(),dept=document.getElementById("studentDept").value.trim();
- if(registrations.some(r=>r.eventId===id&&r.email.toLowerCase()===email)){showNotice("regNotice","You are already registered for this event.",true);return}
+ if(!name||!email||!dept){showNotice("regNotice","Please complete all student details.",true);return}
+ if(registrations.some(r=>r.eventId===id&&(r.email||"").toLowerCase()===email)){showNotice("regNotice","You are already registered for this event.",true);return}
  if(e.registered>=e.seats){showNotice("regNotice","Sorry, this event is full.",true);return}
  const registrationId="MIT-"+Date.now().toString(36).toUpperCase();
  e.registered++;
@@ -258,15 +266,18 @@ function showDetailsPage(id){
  </div>`;
  showPage("eventDetails");
 }
+function copyTicketId(value){
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(value).then(()=>alert("Registration ID copied.")).catch(()=>alert("Please copy this ID manually: "+value));
+ }else{
+  alert("Registration ID: "+value);
+ }
+}
 function showTicket(regId){
  const r=registrations.find(x=>x.registrationId===regId);if(!r)return;
  const e=events.find(x=>x.id===r.eventId);if(!e)return;
- document.getElementById("detailContent").innerHTML=`<div class="detail-box" style="max-width:650px;margin:auto"><h2>Registration Ticket</h2><div class="ticket"><div class="ticket-id">${esc(r.registrationId)}</div><h2>${esc(e.name)}</h2><p>👤 ${esc(r.name)}<br>🏫 ${esc(r.dept)}<br>📧 ${esc(r.email)}</p><p>📅 ${fmtDate(e.date)} &nbsp; • &nbsp; ⏰ ${esc(e.time)}<br>📍 ${esc(e.venue)}</p><canvas id="qrCanvas" width="180" height="180"></canvas><div class="small center">Show this registration ID at the event.</div></div><button class="btn secondary" style="margin-top:15px" onclick="showPage('myRegistrations')">Back to My Registrations</button></div>`;
+ document.getElementById("detailContent").innerHTML=`<div class="detail-box ticket-page" style="max-width:650px;margin:auto"><h2>Digital Registration Pass</h2><div class="ticket"><div class="small">MIT EVENTHUB • ENTRY PASS</div><div class="ticket-id">${esc(r.registrationId)}</div><h2>${esc(e.name)}</h2><p>👤 ${esc(r.name)}<br>🏫 ${esc(r.dept)}<br>📧 ${esc(r.email)}</p><p>📅 ${fmtDate(e.date)} &nbsp; • &nbsp; ⏰ ${esc(e.time)}<br>📍 ${esc(e.venue)}</p><div class="pass-code">${esc(r.registrationId)}</div><div class="small center">Present this registration ID at the event check-in desk.</div></div><div class="actions ticket-actions"><button class="btn primary" onclick="window.print()">Print Pass</button><button class="btn secondary" onclick="copyTicketId('${esc(r.registrationId)}')">Copy Registration ID</button><button class="btn secondary" onclick="showPage('myRegistrations')">Back to My Registrations</button></div></div>`;
  showPage("eventDetails");
- const c=document.getElementById("qrCanvas"),ctx=c.getContext("2d"),text=r.registrationId||"MIT-EVENT";
- ctx.fillStyle="#fff";ctx.fillRect(0,0,180,180);ctx.fillStyle="#111";
- let seedNum=0;for(let i=0;i<text.length;i++)seedNum=(seedNum*31+text.charCodeAt(i))>>>0;
- for(let y=10;y<170;y+=10)for(let x=10;x<170;x+=10){seedNum=(seedNum*1664525+1013904223)>>>0;if(seedNum%3===0)ctx.fillRect(x,y,8,8)}
 }
 function adminLogin(ev){
  ev.preventDefault();localStorage.removeItem("mitStudentLoggedIn");loggedIn=false;const u=document.getElementById("adminUser").value.trim(),p=document.getElementById("adminPass").value;
@@ -305,17 +316,25 @@ function migrateLegacyRegistrations(){
 }
 async function initApp(){
   await hydrateDatabase();
-  // Keep the six built-in demo events upcoming even if an older saved browser database has stale dates.
+  // Refresh only the six built-in sample events when their dates have passed.
+  // Custom events and student registrations are left untouched.
   const todayKey=localDateKey();
-  const demoNames=new Set(seed.map(e=>e.name));
-  const demoEvents=events.filter(e=>demoNames.has(e.name));
-  if(demoEvents.length && demoEvents.every(e=>e.date<todayKey)){
-    seed.forEach(se=>{const old=events.find(e=>e.name===se.name);if(old){old.date=se.date;old.time=se.time;}});
-  }
+  seed.forEach(sample=>{
+    const old=events.find(e=>Number(e.id)===sample.id);
+    if(old && old.date<todayKey){
+      old.name=sample.name;
+      old.date=sample.date;
+      old.time=sample.time;
+    }
+  });
   migrateLegacyRegistrations();
   // Persist migrated/seed data into IndexedDB after legacy compatibility handling.
   await Promise.all([dbReplaceAll("events",events),dbReplaceAll("registrations",registrations)]);
   loadUpcomingSetting();
+  ["aDate","aDate2"].forEach(id=>{
+    const field=document.getElementById(id);
+    if(field)field.min=localDateKey();
+  });
   updateLoginNav();
   renderEvents();renderRegistered();renderGallery();renderAdminEvents();renderDashboard();
   if(localStorage.getItem("mitAdminLoggedIn")==="true")renderAdminDashboard();
