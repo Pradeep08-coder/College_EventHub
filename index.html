@@ -10,7 +10,7 @@
 <body>
 <header>
   <div class="logo">MIT <span>EventHub</span></div>
-  <nav>
+  <nav aria-label="Main navigation">
     <button onclick="showPage('home')">Home</button>
     <button onclick="showPage('events')">Events</button>
     <button onclick="showPage('gallery')">Gallery</button>
@@ -52,8 +52,8 @@
   <div class="panel">
     <h2>Upcoming Events</h2>
     <div class="toolbar">
-      <input id="search" class="search" placeholder="Search events, venues or categories..." oninput="renderEvents()">
-      <select id="sort" onchange="renderEvents()"><option value="date">Sort by date</option><option value="seats">Most seats</option><option value="name">Name</option></select>
+      <input id="search" class="search" type="search" aria-label="Search events" placeholder="Search events, venues or categories..." oninput="renderEvents()">
+      <select id="sort" aria-label="Sort events" onchange="renderEvents()"><option value="date">Sort by date</option><option value="seats">Most seats</option><option value="name">Name</option></select>
     </div>
     <div class="filters">
       <button class="filter active" onclick="setFilter('All',this)">All</button>
@@ -61,6 +61,8 @@
       <button class="filter" onclick="setFilter('Cultural',this)">Cultural</button>
       <button class="filter" onclick="setFilter('Sports',this)">Sports</button>
       <button class="filter" onclick="setFilter('Workshop',this)">Workshop</button>
+      <button class="filter" onclick="setFilter('Academic',this)">Academic</button>
+      <button class="filter" onclick="setFilter('Social',this)">Social</button>
     </div>
   </div>
   <div id="eventGrid" class="grid"></div>
@@ -102,7 +104,7 @@
     <p class="small">Create events with clearly labelled date and time fields. Changes are saved in this browser’s IndexedDB database and remain after refresh.</p>
     <div class="form-grid">
       <div class="field"><label>Event Name</label><input id="aName" placeholder="Event name"></div>
-      <div class="field"><label>Category</label><select id="aCategory"><option>Technical</option><option>Cultural</option><option>Sports</option><option>Workshop</option></select></div>
+      <div class="field"><label>Category</label><select id="aCategory"><option>Technical</option><option>Cultural</option><option>Sports</option><option>Workshop</option><option>Academic</option><option>Social</option></select></div>
       <div class="field"><label>Date</label><input id="aDate" type="date"></div>
       <div class="field"><label>Time</label><input id="aTime" type="time"></div>
       <div class="field"><label>Venue</label><input id="aVenue" placeholder="Venue"></div>
@@ -199,7 +201,7 @@
   <h2>Add New Event</h2>
   <div class="form-grid">
    <div class="field"><label>Event Name</label><input id="aName2" placeholder="Event name"></div>
-   <div class="field"><label>Category</label><select id="aCategory2"><option>Technical</option><option>Cultural</option><option>Sports</option><option>Workshop</option></select></div>
+   <div class="field"><label>Category</label><select id="aCategory2"><option>Technical</option><option>Cultural</option><option>Sports</option><option>Workshop</option><option>Academic</option><option>Social</option></select></div>
    <div class="field"><label>Date</label><input id="aDate2" type="date"></div>
    <div class="field"><label>Time</label><input id="aTime2" type="time"></div>
    <div class="field"><label>Venue</label><input id="aVenue2" placeholder="Venue"></div>
